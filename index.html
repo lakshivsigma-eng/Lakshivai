@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lakshiv AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --surface2: #1a1a26;
+      --border: rgba(255,255,255,0.07);
+      --accent: #7c6dfa;
+      --accent2: #3ecfb2;
+      --text: #f0efff;
+      --muted: #7a78a0;
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; line-height: 1.6; overflow: hidden; }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0; opacity: 0.4;
+    }
+
+    .blob { position: fixed; border-radius: 50%; filter: blur(120px); pointer-events: none; z-index: 0; }
+    .blob-1 { width: 500px; height: 500px; background: rgba(124,109,250,0.12); top: -150px; left: -100px; }
+    .blob-2 { width: 400px; height: 400px; background: rgba(62,207,178,0.08); bottom: -100px; right: -80px; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    @keyframes dot { 0%,60%,100% { transform: translateY(0); opacity: 0.3; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+    /* ── Key setup screen ── */
+    #key-screen {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+
+    #key-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 36px 32px;
+      width: 100%; max-width: 420px;
+      animation: fadeUp 0.3s ease both;
+    }
+
+    #key-card .big-logo {
+      width: 56px; height: 56px; border-radius: 16px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: 24px; color: #fff;
+      margin: 0 auto 20px; box-shadow: 0 0 30px rgba(124,109,250,0.4);
+    }
+
+    #key-card h2 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 20px; text-align: center; margin-bottom: 8px; }
+    #key-card .subtitle { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 24px; line-height: 1.6; }
+    #key-card a { color: var(--accent); text-decoration: none; }
+    #key-card a:hover { text-decoration: underline; }
+
+    .field-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: block; }
+
+    #key-error { font-size: 12px; color: #f09595; margin-bottom: 8px; display: none; }
+
+    #key-input {
+      width: 100%; background: var(--surface2);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 14px; font-size: 13px; font-family: 'DM Sans', sans-serif;
+      color: var(--text); outline: none; margin-bottom: 14px; letter-spacing: 0.5px;
+    }
+    #key-input:focus { border-color: rgba(124,109,250,0.5); }
+    #key-input::placeholder { color: var(--muted); letter-spacing: 0; }
+
+    #key-save-btn {
+      width: 100%; padding: 12px; border-radius: 10px;
+      background: var(--accent); border: none; cursor: pointer;
+      font-family: 'Syne', sans-serif; font-weight: 600; font-size: 14px; color: #fff;
+      transition: background 0.2s, box-shadow 0.2s;
+      box-shadow: 0 0 20px rgba(124,109,250,0.3);
+    }
+    #key-save-btn:hover { background: #9080ff; box-shadow: 0 0 28px rgba(124,109,250,0.5); }
+
+    .key-note { font-size: 11px; color: var(--muted); text-align: center; margin-top: 12px; }
+
+    /* ── Chat screen ── */
+    #chat-screen {
+      display: none; position: relative; z-index: 1;
+      flex-direction: column; height: 100vh;
+      max-width: 780px; margin: 0 auto; padding: 0 16px;
+    }
+
+    header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 20px 0 16px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+
+    .logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px; color: #fff;
+      flex-shrink: 0; box-shadow: 0 0 24px rgba(124,109,250,0.35);
+    }
+
+    .header-text h1 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -0.3px; }
+    .header-text p { font-size: 12px; color: var(--muted); }
+
+    .status { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent2); }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent2); box-shadow: 0 0 6px var(--accent2); animation: pulse 2s ease-in-out infinite; }
+
+    #change-key-btn {
+      background: none; border: 1px solid var(--border); border-radius: 8px;
+      color: var(--muted); font-size: 11px; padding: 4px 10px; cursor: pointer;
+      font-family: 'DM Sans', sans-serif; margin-left: 10px;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    #change-key-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    #messages {
+      flex: 1; overflow-y: auto; padding: 24px 0;
+      display: flex; flex-direction: column; gap: 16px;
+      scrollbar-width: thin; scrollbar-color: var(--surface2) transparent;
+    }
+    #messages::-webkit-scrollbar { width: 4px; }
+    #messages::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 99px; }
+
+    .msg { display: flex; gap: 10px; align-items: flex-start; animation: fadeUp 0.25s ease both; }
+    .msg.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 30px; height: 30px; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Syne', sans-serif; font-weight: 700; font-size: 11px;
+      flex-shrink: 0; margin-top: 2px;
+    }
+    .avatar.ai { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; box-shadow: 0 0 14px rgba(124,109,250,0.3); }
+    .avatar.user { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+
+    .bubble { max-width: 72%; padding: 11px 15px; border-radius: 16px; font-size: 14px; line-height: 1.65; }
+    .msg.ai .bubble { background: var(--surface2); border: 1px solid var(--border); border-top-left-radius: 4px; color: var(--text); }
+    .msg.user .bubble { background: var(--accent); border-top-right-radius: 4px; color: #fff; }
+
+    .typing-dots { display: flex; gap: 4px; align-items: center; padding: 2px 0; }
+    .typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: dot 1.3s infinite ease-in-out; }
+    .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+    #welcome { text-align: center; padding: 40px 20px; animation: fadeUp 0.4s ease both; }
+    #welcome .big-logo {
+      width: 64px; height: 64px; border-radius: 18px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: 28px; color: #fff;
+      margin: 0 auto 16px; box-shadow: 0 0 40px rgba(124,109,250,0.4);
+    }
+    #welcome h2 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 22px; margin-bottom: 8px; }
+    #welcome p { color: var(--muted); font-size: 14px; max-width: 340px; margin: 0 auto 24px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .chip {
+      padding: 7px 14px; border-radius: 99px;
+      border: 1px solid var(--border); background: var(--surface2);
+      color: var(--text); font-size: 13px; cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .chip:hover { border-color: var(--accent); background: rgba(124,109,250,0.1); }
+
+    #input-area { padding: 14px 0 20px; flex-shrink: 0; border-top: 1px solid var(--border); }
+    #input-row {
+      display: flex; gap: 10px; align-items: flex-end;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 10px 10px 16px; transition: border-color 0.2s;
+    }
+    #input-row:focus-within { border-color: rgba(124,109,250,0.5); }
+
+    #msg-input {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px;
+      line-height: 1.5; resize: none; max-height: 140px; min-height: 24px; overflow-y: auto;
+    }
+    #msg-input::placeholder { color: var(--muted); }
+
+    #send-btn {
+      width: 36px; height: 36px; border-radius: 10px; background: var(--accent);
+      border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+      box-shadow: 0 0 14px rgba(124,109,250,0.3);
+    }
+    #send-btn:hover { background: #9080ff; box-shadow: 0 0 20px rgba(124,109,250,0.5); }
+    #send-btn:active { transform: scale(0.95); }
+    #send-btn:disabled { background: var(--surface2); box-shadow: none; cursor: not-allowed; }
+    #send-btn svg { fill: #fff; }
+    #send-btn:disabled svg { fill: var(--muted); }
+
+    #footer-note { text-align: center; font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+    @media (max-width: 520px) { .bubble { max-width: 86%; } #welcome h2 { font-size: 18px; } }
+  </style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<!-- API Key Screen -->
+<div id="key-screen">
+  <div id="key-card">
+    <div class="big-logo">L</div>
+    <h2>Welcome to Lakshiv AI</h2>
+    <p class="subtitle">
+      Paste your Anthropic API key to get started.<br>
+      It's saved in your browser only — never in the code.<br><br>
+      Get a key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
+    </p>
+    <label class="field-label">Your API Key</label>
+    <p id="key-error">Key should start with "sk-ant-" — please check and try again.</p>
+    <input type="password" id="key-input" placeholder="sk-ant-api03-..." autocomplete="off" />
+    <button id="key-save-btn">Start chatting →</button>
+    <p class="key-note">Stored in your browser's local storage. Never shared with anyone.</p>
+  </div>
+</div>
+
+<!-- Chat Screen -->
+<div id="chat-screen">
+  <header>
+    <div class="logo">L</div>
+    <div class="header-text">
+      <h1>Lakshiv AI</h1>
+      <p>Your personal assistant</p>
+    </div>
+    <div class="status">
+      <div class="status-dot"></div>
+      Online
+    </div>
+    <button id="change-key-btn">API Key</button>
+  </header>
+
+  <div id="messages">
+    <div id="welcome">
+      <div class="big-logo">L</div>
+      <h2>Hey, I'm Lakshiv AI</h2>
+      <p>Ask me anything — I'm here to help you think, write, and explore ideas.</p>
+      <div class="chips">
+        <div class="chip" onclick="quickSend('What can you help me with?')">What can you do?</div>
+        <div class="chip" onclick="quickSend('Tell me a fun fact')">Fun fact</div>
+        <div class="chip" onclick="quickSend('Help me write something creative')">Get creative</div>
+        <div class="chip" onclick="quickSend('Explain something complex in simple terms')">Explain something</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="input-area">
+    <div id="input-row">
+      <textarea id="msg-input" placeholder="Message Lakshiv AI..." rows="1"></textarea>
+      <button id="send-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+      </button>
+    </div>
+    <p id="footer-note">Lakshiv AI can make mistakes. Use your own judgment.</p>
+  </div>
+</div>
+
+<script>
+  const keyScreen   = document.getElementById('key-screen');
+  const chatScreen  = document.getElementById('chat-screen');
+  const keyInput    = document.getElementById('key-input');
+  const keySaveBtn  = document.getElementById('key-save-btn');
+  const keyError    = document.getElementById('key-error');
+  const messagesEl  = document.getElementById('messages');
+  const input       = document.getElementById('msg-input');
+  const sendBtn     = document.getElementById('send-btn');
+  const changeKeyBtn = document.getElementById('change-key-btn');
+
+  let history = [];
+  let welcomeShown = true;
+  let apiKey = '';
+
+  function showChat() {
+    keyScreen.style.display = 'none';
+    chatScreen.style.display = 'flex';
+    input.focus();
+  }
+
+  function showKeyScreen() {
+    chatScreen.style.display = 'none';
+    keyScreen.style.display = 'flex';
+    keyInput.value = '';
+    keyError.style.display = 'none';
+  }
+
+  // Load saved key
+  const saved = localStorage.getItem('lakshiv_api_key');
+  if (saved) { apiKey = saved; showChat(); }
+
+  keySaveBtn.addEventListener('click', () => {
+    const val = keyInput.value.trim();
+    if (!val.startsWith('sk-ant-')) { keyError.style.display = 'block'; return; }
+    keyError.style.display = 'none';
+    apiKey = val;
+    localStorage.setItem('lakshiv_api_key', val);
+    showChat();
+  });
+
+  keyInput.addEventListener('keydown', e => { if (e.key === 'Enter') keySaveBtn.click(); });
+
+  changeKeyBtn.addEventListener('click', () => {
+    localStorage.removeItem('lakshiv_api_key');
+    apiKey = ''; history = [];
+    showKeyScreen();
+  });
+
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+  });
+
+  function removeWelcome() {
+    if (welcomeShown) { const w = document.getElementById('welcome'); if (w) w.remove(); welcomeShown = false; }
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function addMessage(role, text) {
+    removeWelcome();
+    const isUser = role === 'user';
+    const div = document.createElement('div');
+    div.className = 'msg ' + (isUser ? 'user' : 'ai');
+    div.innerHTML = `<div class="avatar ${isUser?'user':'ai'}">${isUser?'You':'L'}</div><div class="bubble">${escapeHtml(text).replace(/\n/g,'<br>')}</div>`;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function addTyping() {
+    removeWelcome();
+    const div = document.createElement('div');
+    div.className = 'msg ai'; div.id = 'typing';
+    div.innerHTML = `<div class="avatar ai">L</div><div class="bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function removeTyping() { const t = document.getElementById('typing'); if (t) t.remove(); }
+
+  async function sendMessage(text) {
+    if (!text) return;
+    input.value = ''; input.style.height = 'auto'; sendBtn.disabled = true;
+    addMessage('user', text);
+    history.push({ role: 'user', content: text });
+    addTyping();
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          system: 'You are Lakshiv AI, a friendly, smart, and helpful personal assistant. Keep responses clear and conversational. You can help with writing, answering questions, brainstorming, coding, and more.',
+          messages: history
+        })
+      });
+
+      const data = await res.json();
+      removeTyping();
+
+      if (data.error) {
+        if (data.error.type === 'authentication_error') {
+          addMessage('ai', 'Your API key looks invalid. Click "API Key" in the top right to update it.');
+        } else {
+          addMessage('ai', 'Error: ' + data.error.message);
+        }
+      } else {
+        const reply = data.content?.[0]?.text || "Sorry, I couldn't get a response.";
+        addMessage('ai', reply);
+        history.push({ role: 'assistant', content: reply });
+      }
+    } catch (e) {
+      removeTyping();
+      addMessage('ai', 'Could not connect. Please check your internet and try again.');
+    }
+
+    sendBtn.disabled = false;
+    input.focus();
+  }
+
+  function quickSend(text) { sendMessage(text); }
+
+  sendBtn.addEventListener('click', () => { const t = input.value.trim(); if (t) sendMessage(t); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const t = input.value.trim(); if (t) sendMessage(t); }
+  });
+</script>
+</body>
+</html>
